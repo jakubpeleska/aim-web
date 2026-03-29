@@ -28,6 +28,7 @@
       "@assets/*": ["src/assets/*"],
       "@components/*": ["src/app/components/*"],
       "@constants": ["src/constants.ts"],
+      "@constants/*": ["src/constants/*"],
       "@types": ["src/types/index.d.ts"],
       "@types/*": ["src/types/*"],
     }

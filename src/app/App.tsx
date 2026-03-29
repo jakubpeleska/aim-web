@@ -6,7 +6,7 @@ import { Header } from "./components/Header";
 import { Sidebar } from "./components/Sidebar";
 import { Viewport } from "./components/Viewport";
 
-import DefaultImage from "../assets/default_image.jpg";
+import DefaultImage from "../assets/default_image2.jpg";
 import "../App.css";
 
 const App: React.FC = () => {
@@ -21,10 +21,13 @@ const App: React.FC = () => {
     toggleEffectActive,
   } = usePipeline();
 
-  const { workerReady, showLoading, sendNewImageBitmap, setBackend } = useWorker(
-    canvasRef,
-    pipeline,
-  );
+  const {
+    workerReady,
+    showLoading,
+    sendNewImageBitmap,
+    setBackend,
+    exportImage,
+  } = useWorker(canvasRef, pipeline);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -63,6 +66,7 @@ const App: React.FC = () => {
           onMoveEffect={moveEffect}
           onUpdateParam={updateEffectParam}
           onToggleActive={toggleEffectActive}
+          onExportImage={exportImage}
         />
 
         <Viewport canvasRef={canvasRef} showLoading={showLoading} />

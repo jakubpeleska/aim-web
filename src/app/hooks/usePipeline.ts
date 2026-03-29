@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { EffectConfig, EffectType, EffectParamsMap } from "@types";
+import { useState, useEffect } from "react";
+import type { EffectConfig, EffectType } from "@types";
 import { EFFECT_PARAM_DEFAULTS } from "../../constants";
 
 function generateId() {
@@ -7,27 +7,40 @@ function generateId() {
   return id;
 }
 
+function getEffectConfig(type: EffectType): EffectConfig {
+  return {
+    id: generateId(),
+    type: type,
+    params: EFFECT_PARAM_DEFAULTS[type],
+  } as EffectConfig;
+}
+
 export function usePipeline() {
-  const [pipeline, setPipeline] = useState<EffectConfig[]>([
-    {
-      id: generateId(),
-      type: "brightness",
-      params: { brightness: 0 },
-    },
-    {
-      id: generateId(),
-      type: "contrast",
-      params: { contrast: 1 },
-    },
-  ]);
+  const [pipeline, setPipeline] = useState<EffectConfig[]>(() => {
+    try {
+      const saved = localStorage.getItem("aim-web-pipeline");
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.error("Failed to load pipeline from localStorage", e);
+    }
+    return [
+      getEffectConfig("blur_gaussian"),
+      getEffectConfig("canny_edges"),
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("aim-web-pipeline", JSON.stringify(pipeline));
+    } catch (e) {
+      console.error("Failed to save pipeline to localStorage", e);
+    }
+  }, [pipeline]);
 
   const addEffect = (type: EffectType) => {
-    const params = EFFECT_PARAM_DEFAULTS[type] as EffectParamsMap[EffectType];
-    const newEffect = {
-      id: generateId(),
-      type,
-      params,
-    } as EffectConfig;
+    const newEffect = getEffectConfig(type);
     setPipeline([...pipeline, newEffect]);
   };
 
@@ -48,7 +61,7 @@ export function usePipeline() {
     setPipeline(newPipeline);
   };
 
-  const updateEffectParam = (id: string, key: string, value: number) => {
+  const updateEffectParam = (id: string, key: string, value: number | string) => {
     setPipeline(
       pipeline.map((eff) => {
         if (eff.id === id) {

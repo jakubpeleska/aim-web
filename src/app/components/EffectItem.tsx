@@ -10,7 +10,7 @@ interface EffectItemProps {
   onMoveUp: (index: number) => void;
   onMoveDown: (index: number) => void;
   onRemove: (id: string) => void;
-  onUpdateParam: (id: string, key: string, value: number) => void;
+  onUpdateParam: (id: string, key: string, value: number | string) => void;
 }
 
 export const EffectItem: React.FC<EffectItemProps> = ({
@@ -103,39 +103,72 @@ export const EffectItem: React.FC<EffectItemProps> = ({
 
       {Object.entries(effect.params).map((param) => {
         const [key, paramValue] = param;
-        const displayKey = key === "ksize" ? "Kernel Size" : key;
-        const displayValue =
-          key === "ksize"
-            ? paramValue % 2 === 0
-              ? paramValue + 1
-              : paramValue
-            : paramValue;
 
-        // @ts-expect-error: TS doesn't know that key belongs to the proper param map
-        const { min, max, step } = EFFECT_PARAMS[effect.type][key];
-        return (
-          <div key={key}>
-            <label
-              style={{
-                fontSize: "0.8rem",
-                display: "flex",
-                justifyContent: "space-between",
-              }}
-            >
-              {displayKey}: <span>{displayValue}</span>
-            </label>
-            <input
-              type="range"
-              min={min}
-              max={max}
-              step={step}
-              value={paramValue}
-              onChange={(e) =>
-                onUpdateParam(effect.id!, key, Number(e.target.value))
-              }
-            />
-          </div>
-        );
+        const settings = EFFECT_PARAMS[effect.type][key];
+
+        if (settings.type === "select") {
+          const selectedLabel =
+            settings.options.find((o) => o.value === paramValue)?.label ||
+            paramValue;
+
+          return (
+            <div key={key}>
+              <label
+                style={{
+                  fontSize: "0.8rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  marginBottom: "0.2rem",
+                }}
+              >
+                {key}: <span>{selectedLabel}</span>
+              </label>
+              <select
+                value={paramValue as string | number}
+                onChange={(e) => onUpdateParam(effect.id!, key, e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "0.2rem",
+                  background: "rgba(0,0,0,0.3)",
+                  color: "#fff",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  borderRadius: "4px",
+                }}
+              >
+                {settings.options.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        } else if (settings.type === "range") {
+          const { min, max, step } = settings;
+          return (
+            <div key={key}>
+              <label
+                style={{
+                  fontSize: "0.8rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                }}
+              >
+                {key}: <span>{paramValue}</span>
+              </label>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={paramValue as number}
+                onChange={(e) =>
+                  onUpdateParam(effect.id!, key, Number(e.target.value))
+                }
+              />
+            </div>
+          );
+        }
       })}
     </div>
   );

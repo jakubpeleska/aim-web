@@ -1,14 +1,40 @@
 import cv from "@techstark/opencv-js";
+import { ImageProcessor } from "../interface";
 import type { EffectConfig } from "@types";
-import type { ImageProcessor } from "../interface";
+import {
+  applyBilateralBlur,
+  applyBrightness,
+  applyCannyEdges,
+  applyContrast,
+  applyGaussianBlur,
+  applyMonochrome,
+  applySobelGrad,
+  applyColorQuantization,
+  applyColorInvert,
+  applyDithering,
+  applyDotDithering,
+} from "./effects";
 
-export class CpuProcessor implements ImageProcessor {
-  private offscreenCanvas: OffscreenCanvas | null = null;
-  private ctx: OffscreenCanvasRenderingContext2D | null = null;
-  private storedBitmap: ImageBitmap | null = null;
-  private isReady: boolean = false;
+function isDeepEqual(obj1: any, obj2: any): boolean {
+  if (obj1 === obj2) return true;
+  if (typeof obj1 !== "object" || typeof obj2 !== "object" || obj1 == null || obj2 == null) {
+    return false;
+  }
+  const keys1 = Object.keys(obj1);
+  const keys2 = Object.keys(obj2);
+  if (keys1.length !== keys2.length) return false;
+  for (const key of keys1) {
+    if (!keys2.includes(key) || !isDeepEqual(obj1[key], obj2[key])) return false;
+  }
+  return true;
+}
+
+export class CpuProcessor extends ImageProcessor {
+  private cachedMats: cv.Mat[] = [];
+  private cachedEffects: EffectConfig[] = [];
 
   constructor(onReady: () => void) {
+    super();
     if (cv.Mat) {
       // If already initialized
       this.isReady = true;
@@ -22,124 +48,138 @@ export class CpuProcessor implements ImageProcessor {
   }
 
   async init(canvas: OffscreenCanvas): Promise<void> {
-    this.offscreenCanvas = canvas;
-    this.ctx = this.offscreenCanvas.getContext("2d", {
-      willReadFrequently: true,
-    }) as OffscreenCanvasRenderingContext2D;
+    super.init(canvas);
+    console.log("CPU Processor Initialized");
   }
 
   setImage(image: ImageBitmap): void {
-    this.storedBitmap = image;
+    super.setImage(image);
+    this.clearCache();
   }
 
-  async render(effects: EffectConfig[]): Promise<void> {
-    if (
-      !this.offscreenCanvas ||
-      !this.ctx ||
-      !this.storedBitmap ||
-      !this.isReady
-    ) {
-      return;
+  cleanUp(): void {
+    super.cleanUp();
+    this.clearCache();
+  }
+
+  private clearCache(): void {
+    for (const mat of this.cachedMats) {
+      if (mat) mat.delete();
     }
+    this.cachedMats = [];
+    this.cachedEffects = [];
+  }
 
-    // Resize canvas to match the bitmap
-    if (
-      this.offscreenCanvas.width !== this.storedBitmap.width ||
-      this.offscreenCanvas.height !== this.storedBitmap.height
-    ) {
-      this.offscreenCanvas.width = this.storedBitmap.width;
-      this.offscreenCanvas.height = this.storedBitmap.height;
-    }
-
-    // Draw the original image onto the canvas to get ImageData
-    this.ctx.drawImage(this.storedBitmap, 0, 0);
-
-    const imageData = this.ctx.getImageData(
-      0,
-      0,
-      this.offscreenCanvas.width,
-      this.offscreenCanvas.height,
-    );
-
-    let currentMat = cv.matFromImageData(imageData);
-    let nextMat = new cv.Mat();
-
+  protected async _renderEffects(
+    effects: EffectConfig[],
+    imageData: ImageData,
+  ): Promise<ImageData> {
     const activeEffects = effects.filter((e) => !e.disabled);
 
-    if (activeEffects.length === 0) {
-      currentMat.copyTo(nextMat);
-      const temp = currentMat;
-      currentMat = nextMat;
-      nextMat = temp;
+    // Evaluate how many effects match from the beginning
+    let matchCount = 0;
+    for (let i = 0; i < activeEffects.length; i++) {
+      if (i >= this.cachedEffects.length) break;
+      const current = activeEffects[i];
+      const cached = this.cachedEffects[i];
+      if (
+        current.id === cached.id &&
+        current.type === cached.type &&
+        isDeepEqual(current.params, cached.params)
+      ) {
+        matchCount++;
+      } else {
+        break;
+      }
+    }
+
+    // Free invalidated cache tails
+    for (let i = matchCount; i < this.cachedMats.length; i++) {
+      this.cachedMats[i].delete();
+    }
+    this.cachedMats.splice(matchCount);
+    this.cachedEffects = this.cachedEffects.slice(0, matchCount);
+
+    let _currentMat: cv.Mat;
+
+    if (matchCount === 0) {
+      _currentMat = cv.matFromImageData(imageData);
     } else {
-      for (const effect of activeEffects) {
+      _currentMat = this.cachedMats[matchCount - 1].clone();
+    }
+
+    let _nextMat = new cv.Mat();
+
+    if (activeEffects.length === 0) {
+      _currentMat.copyTo(_nextMat);
+      const temp = _currentMat;
+      _currentMat = _nextMat;
+      _nextMat = temp;
+    } else {
+      for (let i = matchCount; i < activeEffects.length; i++) {
+        const effect = activeEffects[i];
         const { type: effectType, params } = effect;
 
-        if (effectType === "brightness") {
-          currentMat.convertTo(nextMat, -1, 1, params.brightness);
-        } else if (effectType === "contrast") {
-          currentMat.convertTo(nextMat, -1, params.contrast, 0);
-        } else if (effectType === "monochrome") {
-          cv.cvtColor(currentMat, nextMat, cv.COLOR_RGBA2GRAY);
-          cv.threshold(
-            nextMat,
-            nextMat,
-            params.threshold,
-            255,
-            cv.THRESH_BINARY,
-          );
-          cv.cvtColor(nextMat, nextMat, cv.COLOR_GRAY2RGBA);
-        } else if (effectType === "blur_gaussian") {
-          let size = Math.floor(params.ksize);
-          if (size % 2 === 0) size += 1;
-          const ksize = new cv.Size(size, size);
-          cv.GaussianBlur(
-            currentMat,
-            nextMat,
-            ksize,
-            params.sigmaX,
-            params.sigmaY,
-            cv.BORDER_DEFAULT,
-          );
-        } else if (effectType === "blur_bilateral") {
-          const rgb = new cv.Mat();
-          cv.cvtColor(currentMat, rgb, cv.COLOR_RGBA2RGB);
-          const rgbResult = new cv.Mat();
-          cv.bilateralFilter(
-            rgb,
-            rgbResult,
-            params.ksize,
-            params.sigmaColor,
-            params.sigmaSpace,
-          );
-          cv.cvtColor(rgbResult, nextMat, cv.COLOR_RGB2RGBA);
-          rgb.delete();
-          rgbResult.delete();
-        } else {
-          currentMat.copyTo(nextMat);
+        switch (effectType) {
+          case "brightness":
+            applyBrightness(_currentMat, _nextMat, params);
+            break;
+          case "contrast":
+            applyContrast(_currentMat, _nextMat, params);
+            break;
+          case "monochrome":
+            applyMonochrome(_currentMat, _nextMat, params);
+            break;
+          case "blur_gaussian":
+            applyGaussianBlur(_currentMat, _nextMat, params);
+            break;
+          case "blur_bilateral":
+            applyBilateralBlur(_currentMat, _nextMat, params);
+            break;
+          case "sobel_grad":
+            applySobelGrad(_currentMat, _nextMat, params);
+            break;
+          case "canny_edges":
+            applyCannyEdges(_currentMat, _nextMat, params);
+            break;
+          case "color_quantization":
+            applyColorQuantization(_currentMat, _nextMat, params);
+            break;
+          case "color_invert":
+            applyColorInvert(_currentMat, _nextMat);
+            break;
+          case "dithering":
+            applyDithering(_currentMat, _nextMat, params);
+            break;
+          case "dot_dithering":
+            applyDotDithering(_currentMat, _nextMat, params);
+            break;
+          default:
+            _currentMat.copyTo(_nextMat);
+            break;
         }
 
-        const temp = currentMat;
-        currentMat = nextMat;
-        nextMat = temp;
+        const temp = _currentMat;
+        _currentMat = _nextMat;
+        _nextMat = temp;
+
+        this.cachedMats.push(_currentMat.clone());
+        this.cachedEffects.push(JSON.parse(JSON.stringify(effect)));
       }
     }
 
     const processedImageData = new ImageData(
-      new Uint8ClampedArray(currentMat.data),
-      currentMat.cols,
-      currentMat.rows,
+      new Uint8ClampedArray(_currentMat.data),
+      _currentMat.cols,
+      _currentMat.rows,
     );
 
-    this.ctx.putImageData(processedImageData, 0, 0);
-
-    currentMat.delete();
-    nextMat.delete();
+    _currentMat.delete();
+    _nextMat.delete();
+    return processedImageData;
   }
 
-  cleanUp(): void {
-    this.offscreenCanvas = null;
-    this.ctx = null;
-    this.storedBitmap = null;
+  protected _afterRender(): Promise<void> {
+    return Promise.resolve();
   }
 }

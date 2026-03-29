@@ -30,10 +30,19 @@ function initBackend() {
     }
   };
 
-  if (activeBackend === "cpu") {
-    processor = new CpuProcessor(onReady);
-  } else {
+  if (activeBackend === "gpu") {
     processor = new GpuProcessor(onReady);
+  } else {
+    if (activeBackend !== "cpu") {
+      self.postMessage({
+        type: "ERROR",
+        payload: {
+          error: `Unsupported backend: ${activeBackend}, defaulting to CPU`,
+        },
+      } as WorkerResponse);
+    }
+    activeBackend = "cpu";
+    processor = new CpuProcessor(onReady);
   }
 }
 
@@ -66,11 +75,23 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         await processor.render(currentEffects);
         self.postMessage({ type: "RENDERED" } as WorkerResponse);
       }
-    } else if (type === "SET_BACKEND") {
+      } else if (type === "SET_BACKEND") {
       const newBackend = payload.backend;
       if (newBackend !== activeBackend) {
         activeBackend = newBackend;
         initBackend();
+      }
+    } else if (type === "EXPORT_IMAGE") {
+      if (sharedCanvas) {
+        try {
+          const blob = await sharedCanvas.convertToBlob({ type: "image/png" });
+          self.postMessage({ type: "IMAGE_EXPORTED", payload: { blob } } as WorkerResponse);
+        } catch (err: unknown) {
+          self.postMessage({
+            type: "ERROR",
+            payload: { error: `Export failed: ${(err as Error).toString()}` },
+          } as WorkerResponse);
+        }
       }
     }
   } catch (err: unknown) {

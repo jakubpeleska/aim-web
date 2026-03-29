@@ -45,6 +45,14 @@ export function useWorker(
           window.clearTimeout(loadingTimeoutRef.current);
         }
         setShowLoading(false);
+      } else if (type === "IMAGE_EXPORTED") {
+        const url = URL.createObjectURL(payload.blob as Blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `aim_${Date.now()}.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setShowLoading(false);
       } else if (type === "ERROR") {
         console.error("Worker error:", payload?.error);
         if (loadingTimeoutRef.current) {
@@ -91,11 +99,17 @@ export function useWorker(
 
   const setBackend = (backend: "cpu" | "gpu") => {
     if (workerRef.current) {
-      // Revert ready state visually maybe, but the backend swaps instantly
       workerRef.current.postMessage({
         type: "SET_BACKEND",
         payload: { backend },
       });
+    }
+  };
+
+  const exportImage = () => {
+    if (workerRef.current && workerReady) {
+      setShowLoading(true);
+      workerRef.current.postMessage({ type: "EXPORT_IMAGE" });
     }
   };
 
@@ -132,7 +146,7 @@ export function useWorker(
           type: "UPDATE_EFFECTS",
           payload: { effects: pipeline.filter((e) => !e.disabled) },
         });
-      }, 200);
+      }, 500);
       return () => window.clearTimeout(handler);
     }
   }, [pipeline, workerReady]);
@@ -142,5 +156,6 @@ export function useWorker(
     showLoading,
     sendNewImageBitmap,
     setBackend,
+    exportImage,
   };
 }

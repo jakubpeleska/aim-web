@@ -1,35 +1,67 @@
-import type {
-  EffectParamsMap,
-  EffectConfig,
-  EffectParamSettings,
-} from "@types";
+import type { EffectParamsMap, EffectType, EffectParamSettings } from "@types";
 
 export const EFFECT_PARAMS: Record<
-  keyof EffectParamsMap,
-  Record<keyof EffectConfig["params"], EffectParamSettings>
+  EffectType,
+  Record<string, EffectParamSettings>
 > = {
-  brightness: { brightness: { min: -100, max: 100, step: 1 } },
-  contrast: { contrast: { min: 0, max: 3, step: 0.1 } },
-  monochrome: { threshold: { min: 0, max: 255, step: 1 } },
+  brightness: { brightness: { type: "range", min: -100, max: 100, step: 1 } },
+  contrast: { contrast: { type: "range", min: 0, max: 3, step: 0.1 } },
+  monochrome: { threshold: { type: "range", min: 0, max: 255, step: 1 } },
   blur_gaussian: {
-    ksize: { min: 1, max: 31, step: 2 },
-    sigmaX: { min: 0, max: 100, step: 1 },
-    sigmaY: { min: 0, max: 100, step: 1 },
+    ksize: { type: "range", min: 1, max: 101, step: 2 },
+    sigmaX: { type: "range", min: 0, max: 100, step: 1 },
+    sigmaY: { type: "range", min: 0, max: 100, step: 1 },
   },
   blur_bilateral: {
-    ksize: { min: 1, max: 31, step: 2 },
-    sigmaColor: { min: 0, max: 200, step: 1 },
-    sigmaSpace: { min: 0, max: 200, step: 1 },
+    ksize: { type: "range", min: 1, max: 101, step: 2 },
+    sigmaColor: { type: "range", min: 0, max: 200, step: 1 },
+    sigmaSpace: { type: "range", min: 0, max: 200, step: 1 },
+  },
+  sobel_grad: {
+    ksize: { type: "range", min: 1, max: 7, step: 2 },
+  },
+  canny_edges: {
+    threshold1: { type: "range", min: 0, max: 255, step: 1 },
+    threshold2: { type: "range", min: 0, max: 255, step: 1 },
+  },
+  color_quantization: {
+    colors: { type: "range", min: 2, max: 128, step: 1 },
+  },
+  color_invert: { empty: { type: "empty" } },
+  dithering: {
+    method: {
+      type: "select",
+      options: [
+        { label: "Ordered (Bayer)", value: "ordered" },
+        { label: "Floyd-Steinberg", value: "floyd_steinberg" },
+        { label: "Random noise", value: "random" },
+      ],
+    },
+  },
+  dot_dithering: {
+    cellSize: { type: "range", min: 2, max: 32, step: 1 },
+    dotRadius: { type: "range", min: 1, max: 32, step: 1 },
+    placement: {
+      type: "select",
+      options: [
+        { label: "Center", value: "center" },
+        { label: "Uniform scatter", value: "uniform" },
+        { label: "Gaussian scatter", value: "normal" },
+      ],
+    },
   },
 } as const;
 
-export const EFFECT_PARAM_DEFAULTS: Record<
-  keyof EffectParamsMap,
-  Record<keyof EffectConfig["params"], number>
-> = {
+export const EFFECT_PARAM_DEFAULTS: EffectParamsMap = {
   brightness: { brightness: 0 },
   contrast: { contrast: 1 },
   monochrome: { threshold: 128 },
   blur_gaussian: { ksize: 5, sigmaX: 0, sigmaY: 0 },
-  blur_bilateral: { ksize: 9, sigmaColor: 75, sigmaSpace: 75 },
-};
+  blur_bilateral: { ksize: 5, sigmaColor: 75, sigmaSpace: 75 },
+  sobel_grad: { ksize: 3 },
+  canny_edges: { threshold1: 100, threshold2: 200 },
+  color_quantization: { colors: 8 },
+  color_invert: { empty: undefined },
+  dithering: { method: "ordered" },
+  dot_dithering: { cellSize: 8, dotRadius: 3, placement: "center" },
+} as const;

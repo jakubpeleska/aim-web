@@ -1,16 +1,18 @@
 import React from "react";
-import type { EffectConfig } from "@types";
+import type { EffectConfig, EffectType } from "@types";
 import { EffectItem } from "./EffectItem";
+import { EFFECT_PARAM_DEFAULTS } from "../../constants";
 
 interface SidebarProps {
   workerReady: boolean;
   pipeline: EffectConfig[];
   onUploadImage: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onAddEffect: (type: EffectConfig["type"]) => void;
+  onAddEffect: (type: EffectType) => void;
   onRemoveEffect: (id: string) => void;
   onMoveEffect: (index: number, direction: "up" | "down") => void;
-  onUpdateParam: (id: string, key: string, value: number) => void;
+  onUpdateParam: (id: string, key: string, value: number | string) => void;
   onToggleActive: (id: string) => void;
+  onExportImage: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -22,6 +24,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMoveEffect,
   onUpdateParam,
   onToggleActive,
+  onExportImage,
 }) => {
   return (
     <div className="sidebar" style={{ overflowY: "auto" }}>
@@ -38,8 +41,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <div className="control-group file-upload-wrapper">
-        <button style={{ width: "100%" }}>Upload Image</button>
-        <input type="file" accept="image/*" onChange={onUploadImage} />
+        <button style={{ width: "100%" }}>
+          Upload Image
+          <input type="file" accept="image/*" onChange={onUploadImage} />
+        </button>
+      </div>
+      <div className="control-group">
+        <button style={{ width: "100%" }} onClick={onExportImage}>
+          Download Image
+        </button>
       </div>
 
       <hr
@@ -53,41 +63,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="control-group">
         <label style={{ marginBottom: "0.5rem" }}>Add Effect to Pipeline</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
-          <button
-            className="btn-toggle"
-            style={{ fontSize: "0.75rem", padding: "0.4rem" }}
-            onClick={() => onAddEffect("brightness")}
-          >
-            + Brightness
-          </button>
-          <button
-            className="btn-toggle"
-            style={{ fontSize: "0.75rem", padding: "0.4rem" }}
-            onClick={() => onAddEffect("contrast")}
-          >
-            + Contrast
-          </button>
-          <button
-            className="btn-toggle"
-            style={{ fontSize: "0.75rem", padding: "0.4rem" }}
-            onClick={() => onAddEffect("monochrome")}
-          >
-            + Mono
-          </button>
-          <button
-            className="btn-toggle"
-            style={{ fontSize: "0.75rem", padding: "0.4rem" }}
-            onClick={() => onAddEffect("blur_gaussian")}
-          >
-            + G. Blur
-          </button>
-          <button
-            className="btn-toggle"
-            style={{ fontSize: "0.75rem", padding: "0.4rem" }}
-            onClick={() => onAddEffect("blur_bilateral")}
-          >
-            + B. Blur
-          </button>
+          {Object.keys(EFFECT_PARAM_DEFAULTS).map((effectType) => {
+            return (
+              <button
+                key={`add-effect-btn-${effectType}`}
+                className="btn-toggle"
+                style={{ fontSize: "0.75rem", padding: "0.4rem" }}
+                onClick={() => onAddEffect(effectType as EffectType)}
+              >
+                + {effectType.replace("_", " ").toUpperCase()}
+              </button>
+            );
+          })}
         </div>
       </div>
 
