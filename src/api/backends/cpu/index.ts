@@ -15,20 +15,6 @@ import {
   applyDotDithering,
 } from "./effects";
 
-function isDeepEqual(obj1: any, obj2: any): boolean {
-  if (obj1 === obj2) return true;
-  if (typeof obj1 !== "object" || typeof obj2 !== "object" || obj1 == null || obj2 == null) {
-    return false;
-  }
-  const keys1 = Object.keys(obj1);
-  const keys2 = Object.keys(obj2);
-  if (keys1.length !== keys2.length) return false;
-  for (const key of keys1) {
-    if (!keys2.includes(key) || !isDeepEqual(obj1[key], obj2[key])) return false;
-  }
-  return true;
-}
-
 export class CpuProcessor extends ImageProcessor {
   private cachedMats: cv.Mat[] = [];
   private cachedEffects: EffectConfig[] = [];
@@ -76,38 +62,7 @@ export class CpuProcessor extends ImageProcessor {
   ): Promise<ImageData> {
     const activeEffects = effects.filter((e) => !e.disabled);
 
-    // Evaluate how many effects match from the beginning
-    let matchCount = 0;
-    for (let i = 0; i < activeEffects.length; i++) {
-      if (i >= this.cachedEffects.length) break;
-      const current = activeEffects[i];
-      const cached = this.cachedEffects[i];
-      if (
-        current.id === cached.id &&
-        current.type === cached.type &&
-        isDeepEqual(current.params, cached.params)
-      ) {
-        matchCount++;
-      } else {
-        break;
-      }
-    }
-
-    // Free invalidated cache tails
-    for (let i = matchCount; i < this.cachedMats.length; i++) {
-      this.cachedMats[i].delete();
-    }
-    this.cachedMats.splice(matchCount);
-    this.cachedEffects = this.cachedEffects.slice(0, matchCount);
-
-    let _currentMat: cv.Mat;
-
-    if (matchCount === 0) {
-      _currentMat = cv.matFromImageData(imageData);
-    } else {
-      _currentMat = this.cachedMats[matchCount - 1].clone();
-    }
-
+    let _currentMat = cv.matFromImageData(imageData);
     let _nextMat = new cv.Mat();
 
     if (activeEffects.length === 0) {
@@ -116,7 +71,7 @@ export class CpuProcessor extends ImageProcessor {
       _currentMat = _nextMat;
       _nextMat = temp;
     } else {
-      for (let i = matchCount; i < activeEffects.length; i++) {
+      for (let i = 0; i < activeEffects.length; i++) {
         const effect = activeEffects[i];
         const { type: effectType, params } = effect;
 
