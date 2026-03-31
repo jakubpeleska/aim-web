@@ -1,5 +1,5 @@
 // Effect configuration types
-export type EffectParamSettingsType = "empty" | "select" | "range";
+export type EffectParamSettingsType = "empty" | "select" | "range" | "point_picker";
 
 export interface EffectParamEmptySettings {
   type: "empty";
@@ -17,10 +17,15 @@ export interface EffectParamSelectSettings {
   options: { label: string; value: string | number }[];
 }
 
+export interface EffectParamPointPickerSettings {
+  type: "point_picker";
+}
+
 export type EffectParamSettings =
   | EffectParamEmptySettings
   | EffectParamRangeSettings
-  | EffectParamSelectSettings;
+  | EffectParamSelectSettings
+  | EffectParamPointPickerSettings;
 
 export interface BrightnessParams {
   brightness: number;
@@ -73,6 +78,22 @@ export interface DotDitheringParams {
   placement: string;
 }
 
+export interface ComicColorPoint {
+  x: number;
+  y: number;
+  color: [number, number, number]; // RGB
+}
+
+export interface ComicColorParams {
+  show_points: string;
+  point_size: number;
+  points: ComicColorPoint[];
+}
+
+export interface ThickenLinesParams {
+  diameter: number;
+}
+
 export type EffectParamsMap = {
   brightness: BrightnessParams;
   contrast: ContrastParams;
@@ -85,24 +106,23 @@ export type EffectParamsMap = {
   color_invert: ColorInvertParams;
   dithering: DitheringParams;
   dot_dithering: DotDitheringParams;
+  comic_color: ComicColorParams;
+  thicken_lines: ThickenLinesParams;
 };
+
+export type EffectParamKey = keyof EffectParamsMap[EffectType];
+
+export type EffectParamValue =
+  EffectParamsMap[keyof EffectType][keyof EffectParamsMap[keyof EffectType]];
 
 export type EffectType = keyof EffectParamsMap;
 
-export type EffectConfig = {
-  [T in EffectType]: {
-    id: string;
-    disabled?: boolean;
-    type: T;
-    params: EffectParamsMap[T];
-  };
-}[EffectType];
-
-export type EffectConfig = {
-  [T in EffectType]: {
-    [P in keyof EffectParamsMap[T]]: EffectParamsMap[T][P];
-  };
-};
+export interface EffectConfig<T extends EffectType = EffectType> {
+  type: T;
+  id: string;
+  disabled: boolean;
+  params: EffectParamsMap[T];
+}
 
 // Worker message types
 
@@ -112,11 +132,11 @@ export interface InitCanvasPayload {
 
 export interface NewImagePayload {
   imageBitmap: ImageBitmap;
-  effects: EffectConfig[];
+  encodedEffects: string;
 }
 
 export interface UpdateEffectsPayload {
-  effects: EffectConfig[];
+  encodedEffects: string;
 }
 
 export interface SetBackendPayload {

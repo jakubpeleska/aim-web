@@ -1,11 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import type { RefObject } from "react";
-import type { WorkerResponse, EffectConfig } from "@types";
+import type { WorkerResponse } from "@types";
 import WorkerTemplate from "../../api/worker?worker";
+
+import { EffectPipeline } from "../../common";
 
 export function useWorker(
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  pipeline: EffectConfig[],
+  pipeline: EffectPipeline,
 ) {
   const [workerReady, setWorkerReady] = useState(false);
   const [showLoading, setShowLoading] = useState(false);
@@ -89,7 +91,7 @@ export function useWorker(
         type: "NEW_IMAGE",
         payload: {
           imageBitmap: bitmap,
-          effects: pipeline.filter((e) => !e.disabled),
+          encodedEffects: pipeline.stringify(),
         },
       },
       [bitmap],
@@ -144,7 +146,7 @@ export function useWorker(
 
         workerRef.current!.postMessage({
           type: "UPDATE_EFFECTS",
-          payload: { effects: pipeline.filter((e) => !e.disabled) },
+          payload: { encodedEffects: pipeline.stringify() },
         });
       }, 500);
       return () => window.clearTimeout(handler);

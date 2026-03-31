@@ -388,3 +388,170 @@ export function applyColorInvert(src: cv.Mat, dst: cv.Mat) {
     cv.bitwise_not(src, dst);
   }
 }
+
+export function applyComicColorization(
+  src: cv.Mat,
+  dst: cv.Mat,
+  params: EffectParamsMap["comic_color"],
+) {
+  // If no points provided, just copy src to dst
+  if (!params || !params.points || params.points.length === 0) {
+    src.copyTo(dst);
+    return;
+  }
+
+  // 1. Grayscale cache (to preserve line art)
+  const gray = new cv.Mat();
+  cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+  // 2. Prepare markers (CV_32SC1) initialized to 0
+  const markers = new cv.Mat(src.rows, src.cols, cv.CV_32SC1, new cv.Scalar(0));
+  
+  // Set border to 1 (background)
+  const bgMarkerId = 1;
+  cv.rectangle(
+    markers, 
+    new cv.Point(0, 0), 
+    new cv.Point(src.cols - 1, src.rows - 1), 
+    new cv.Scalar(bgMarkerId, 0, 0, 0), 
+    1, // thickness 1 = only border
+    cv.LINE_8,
+    0
+  );
+
+  // Set user points
+  for (let i = 0; i < params.points.length; i++) {
+    const pt = params.points[i];
+    const markerId = i + 2; // Unique IDs starting from 2
+    
+    cv.circle(
+      markers,
+      new cv.Point(pt.x, pt.y),
+      params.point_size || 2,
+      new cv.Scalar(markerId, 0, 0, 0),
+      -1, // filled
+      cv.LINE_8,
+      0
+    );
+  }
+
+  // 3. Prepare 3-channel RGB image for watershed
+  const rgb = new cv.Mat();
+  cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);
+
+  // 4. Run Watershed
+  // cv.watershed(rgb, markers) modifies markers in place.
+  // Boundaries become -1. Regions get the markerId.
+  cv.watershed(rgb, markers);
+
+  // 5. Compositing
+  const numMarkers = params.points.length + 2; 
+  const colors = new Uint8ClampedArray(numMarkers * 3);
+  
+  // Background color (white)
+  colors[bgMarkerId * 3] = 255;
+  colors[bgMarkerId * 3 + 1] = 255;
+  colors[bgMarkerId * 3 + 2] = 255;
+
+  for (let i = 0; i < params.points.length; i++) {
+    const c = params.points[i].color;
+    colors[(i + 2) * 3] = c[0];
+    colors[(i + 2) * 3 + 1] = c[1];
+    colors[(i + 2) * 3 + 2] = c[2];
+  }
+
+  // Ensure dst is the right size
+  dst.create(src.rows, src.cols, cv.CV_8UC4);
+  const dstData = dst.data;
+  const grayData = gray.data;
+  const markersData = markers.data32S;
+
+  const totalPixels = src.rows * src.cols;
+
+  for (let i = 0; i < totalPixels; i++) {
+    const markerId = markersData[i];
+    const g = grayData[i];
+    const dstIdx = i * 4;
+
+    if (markerId === -1) {
+      // Boundary pixel - just use original grayscale (as line art)
+      dstData[dstIdx] = g;
+      dstData[dstIdx + 1] = g;
+      dstData[dstIdx + 2] = g;
+      dstData[dstIdx + 3] = 255;
+    } else if (markerId >= 1 && markerId < numMarkers) {
+      // Known region: blend flat color with grayscale
+      const r = colors[markerId * 3];
+      const g_col = colors[markerId * 3 + 1];
+      const b = colors[markerId * 3 + 2];
+
+      // Multiply blend: (color * gray) / 255
+      dstData[dstIdx] = (r * g) / 255;
+      dstData[dstIdx + 1] = (g_col * g) / 255;
+      dstData[dstIdx + 2] = (b * g) / 255;
+      dstData[dstIdx + 3] = 255; // Fully opaque
+    } else {
+      // Unmarked or 0 (should not happen if watershed succeeds)
+      dstData[dstIdx] = g;
+      dstData[dstIdx + 1] = g;
+      dstData[dstIdx + 2] = g;
+      dstData[dstIdx + 3] = 255;
+    }
+  }
+
+  if (params.show_points === "yes") {
+    for (let i = 0; i < params.points.length; i++) {
+      const pt = params.points[i];
+      const c = pt.color;
+      
+      const ptSize = params.point_size || 2;
+      
+      cv.circle(
+        dst,
+        new cv.Point(pt.x, pt.y),
+        ptSize + 1,
+        new cv.Scalar(255, 255, 255, 255),
+        1,
+        cv.LINE_AA,
+        0
+      );
+      cv.circle(
+        dst,
+        new cv.Point(pt.x, pt.y),
+        ptSize,
+        new cv.Scalar(c[0], c[1], c[2], 255),
+        -1,
+        cv.LINE_AA,
+        0
+      );
+    }
+  }
+
+  // 6. Memory Cleanup
+  gray.delete();
+  markers.delete();
+  rgb.delete();
+}
+
+/**
+ * Thickens dark lines by expanding the local minimum using a circular structural element (morphological erosion).
+ */
+export function applyThickenLines(
+  src: cv.Mat,
+  dst: cv.Mat,
+  params: EffectParamsMap["thicken_lines"],
+) {
+  if (params.diameter <= 1) {
+    src.copyTo(dst);
+    return;
+  }
+
+  const kernelSize = Math.max(1, Math.round(params.diameter));
+  const kernel = cv.getStructuringElement(
+    cv.MORPH_ELLIPSE,
+    new cv.Size(kernelSize, kernelSize),
+  );
+
+  cv.erode(src, dst, kernel);
+  kernel.delete();
+}

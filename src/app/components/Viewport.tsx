@@ -4,19 +4,39 @@ import type { RefObject } from "react";
 interface ViewportProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   showLoading: boolean;
+  onCanvasClick?: (x: number, y: number) => void;
+  isPicking?: boolean;
 }
 
 export const Viewport: React.FC<ViewportProps> = ({
   canvasRef,
   showLoading,
+  onCanvasClick,
+  isPicking,
 }) => {
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onCanvasClick || !isPicking || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
+    const x = Math.round((e.clientX - rect.left) * scaleX);
+    const y = Math.round((e.clientY - rect.top) * scaleY);
+    
+    onCanvasClick(x, y);
+  };
+
   return (
     <div className="viewport">
       <canvas
         ref={canvasRef}
+        onClick={handleClick}
         style={{
           opacity: showLoading ? 0.5 : 1,
           transition: "opacity 0.2s",
+          cursor: isPicking ? "crosshair" : "default",
         }}
       ></canvas>
       {showLoading && (
@@ -30,7 +50,7 @@ export const Viewport: React.FC<ViewportProps> = ({
             borderRadius: "8px",
           }}
         >
-          Processing Array of Effects...
+          Processing Effects...
         </div>
       )}
     </div>

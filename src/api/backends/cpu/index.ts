@@ -1,6 +1,8 @@
 import cv from "@techstark/opencv-js";
+
+import { EffectNode, EffectPipeline } from "../../../common";
+
 import { ImageProcessor } from "../interface";
-import type { EffectConfig } from "@types";
 import {
   applyBilateralBlur,
   applyBrightness,
@@ -13,11 +15,13 @@ import {
   applyColorInvert,
   applyDithering,
   applyDotDithering,
+  applyComicColorization,
+  applyThickenLines,
 } from "./effects";
 
 export class CpuProcessor extends ImageProcessor {
   private cachedMats: cv.Mat[] = [];
-  private cachedEffects: EffectConfig[] = [];
+  private cachedEffects: EffectNode[] = [];
 
   constructor(onReady: () => void) {
     super();
@@ -57,10 +61,10 @@ export class CpuProcessor extends ImageProcessor {
   }
 
   protected async _renderEffects(
-    effects: EffectConfig[],
+    pipeline: EffectPipeline,
     imageData: ImageData,
   ): Promise<ImageData> {
-    const activeEffects = effects.filter((e) => !e.disabled);
+    const activeEffects = pipeline.effects.filter((e) => !e.disabled);
 
     let _currentMat = cv.matFromImageData(imageData);
     let _nextMat = new cv.Mat();
@@ -73,41 +77,46 @@ export class CpuProcessor extends ImageProcessor {
     } else {
       for (let i = 0; i < activeEffects.length; i++) {
         const effect = activeEffects[i];
-        const { type: effectType, params } = effect;
 
-        switch (effectType) {
+        switch (effect.type) {
           case "brightness":
-            applyBrightness(_currentMat, _nextMat, params);
+            applyBrightness(_currentMat, _nextMat, effect.params as any);
             break;
           case "contrast":
-            applyContrast(_currentMat, _nextMat, params);
+            applyContrast(_currentMat, _nextMat, effect.params as any);
             break;
           case "monochrome":
-            applyMonochrome(_currentMat, _nextMat, params);
+            applyMonochrome(_currentMat, _nextMat, effect.params as any);
             break;
           case "blur_gaussian":
-            applyGaussianBlur(_currentMat, _nextMat, params);
+            applyGaussianBlur(_currentMat, _nextMat, effect.params as any);
             break;
           case "blur_bilateral":
-            applyBilateralBlur(_currentMat, _nextMat, params);
+            applyBilateralBlur(_currentMat, _nextMat, effect.params as any);
             break;
           case "sobel_grad":
-            applySobelGrad(_currentMat, _nextMat, params);
+            applySobelGrad(_currentMat, _nextMat, effect.params as any);
             break;
           case "canny_edges":
-            applyCannyEdges(_currentMat, _nextMat, params);
+            applyCannyEdges(_currentMat, _nextMat, effect.params as any);
             break;
           case "color_quantization":
-            applyColorQuantization(_currentMat, _nextMat, params);
+            applyColorQuantization(_currentMat, _nextMat, effect.params as any);
             break;
           case "color_invert":
             applyColorInvert(_currentMat, _nextMat);
             break;
           case "dithering":
-            applyDithering(_currentMat, _nextMat, params);
+            applyDithering(_currentMat, _nextMat, effect.params as any);
             break;
           case "dot_dithering":
-            applyDotDithering(_currentMat, _nextMat, params);
+            applyDotDithering(_currentMat, _nextMat, effect.params as any);
+            break;
+          case "comic_color":
+            applyComicColorization(_currentMat, _nextMat, effect.params as any);
+            break;
+          case "thicken_lines":
+            applyThickenLines(_currentMat, _nextMat, effect.params as any);
             break;
           default:
             _currentMat.copyTo(_nextMat);

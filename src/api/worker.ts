@@ -1,4 +1,7 @@
-import type { WorkerMessage, WorkerResponse, EffectConfig } from "@types";
+import type { WorkerMessage, WorkerResponse } from "@types";
+
+import { EffectPipeline } from "../common";
+
 import type { ImageProcessor } from "./backends/interface";
 import { CpuProcessor } from "./backends/cpu";
 import { GpuProcessor } from "./backends/gpu";
@@ -8,7 +11,7 @@ let processor: ImageProcessor | null = null;
 
 let sharedCanvas: OffscreenCanvas | null = null;
 let currentImage: ImageBitmap | null = null;
-let currentEffects: EffectConfig[] = [];
+let currentPipeline: EffectPipeline | null = null;
 
 // Initialize the default backend
 function initBackend() {
@@ -20,9 +23,9 @@ function initBackend() {
     self.postMessage({ type: "READY" } as WorkerResponse);
     if (sharedCanvas) {
       processor?.init(sharedCanvas).then(() => {
-        if (currentImage) {
+        if (currentImage && currentPipeline) {
           processor?.setImage(currentImage);
-          processor?.render(currentEffects).then(() => {
+          processor?.render(currentPipeline).then(() => {
             self.postMessage({ type: "RENDERED" } as WorkerResponse);
           });
         }
@@ -56,26 +59,26 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       sharedCanvas = payload.canvas;
       if (processor) {
         await processor.init(sharedCanvas!);
-        if (currentImage) {
-          await processor.render(currentEffects);
+        if (currentImage && currentPipeline) {
+          await processor.render(currentPipeline);
           self.postMessage({ type: "RENDERED" } as WorkerResponse);
         }
       }
     } else if (type === "NEW_IMAGE") {
       currentImage = payload.imageBitmap;
-      currentEffects = payload.effects || [];
+      currentPipeline = EffectPipeline.parse(payload.encodedEffects);
       if (processor) {
         processor.setImage(currentImage!);
-        await processor.render(currentEffects);
+        await processor.render(currentPipeline);
         self.postMessage({ type: "RENDERED" } as WorkerResponse);
       }
     } else if (type === "UPDATE_EFFECTS") {
-      currentEffects = payload.effects || [];
+      currentPipeline = EffectPipeline.parse(payload.encodedEffects);
       if (processor) {
-        await processor.render(currentEffects);
+        await processor.render(currentPipeline);
         self.postMessage({ type: "RENDERED" } as WorkerResponse);
       }
-      } else if (type === "SET_BACKEND") {
+    } else if (type === "SET_BACKEND") {
       const newBackend = payload.backend;
       if (newBackend !== activeBackend) {
         activeBackend = newBackend;
@@ -85,7 +88,10 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       if (sharedCanvas) {
         try {
           const blob = await sharedCanvas.convertToBlob({ type: "image/png" });
-          self.postMessage({ type: "IMAGE_EXPORTED", payload: { blob } } as WorkerResponse);
+          self.postMessage({
+            type: "IMAGE_EXPORTED",
+            payload: { blob },
+          } as WorkerResponse);
         } catch (err: unknown) {
           self.postMessage({
             type: "ERROR",

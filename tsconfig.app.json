@@ -26,12 +26,18 @@
     "baseUrl": ".",
     "paths": {
       "@assets/*": ["src/assets/*"],
-      "@components/*": ["src/app/components/*"],
+      "@common": ["src/common/index.ts"],
+      "@common/*": ["src/common/*"],
       "@constants": ["src/constants.ts"],
       "@constants/*": ["src/constants/*"],
       "@types": ["src/types/index.d.ts"],
       "@types/*": ["src/types/*"],
+      "@/*": ["./src/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["node_modules"],
+  "ts-node": {
+    "require": ["tsconfig-paths/register"]
+  }
 }

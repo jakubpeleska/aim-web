@@ -1,18 +1,24 @@
 import React from "react";
-import type { EffectConfig, EffectType } from "@types";
+import type { EffectType } from "@types";
 import { EffectItem } from "./EffectItem";
-import { EFFECT_PARAM_DEFAULTS } from "../../constants";
+import { EFFECT_PARAMS_DEFAULTS } from "../../constants";
+
+import { EffectPipeline } from "../../common";
 
 interface SidebarProps {
   workerReady: boolean;
-  pipeline: EffectConfig[];
+  pipeline: EffectPipeline;
   onUploadImage: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onAddEffect: (type: EffectType) => void;
   onRemoveEffect: (id: string) => void;
   onMoveEffect: (index: number, direction: "up" | "down") => void;
-  onUpdateParam: (id: string, key: string, value: number | string) => void;
+  onUpdateParam: (id: string, key: string, value: any) => void;
   onToggleActive: (id: string) => void;
   onExportImage: () => void;
+  pickingTarget?: string | null;
+  setPickingTarget?: (id: string | null) => void;
+  brushColor?: string;
+  setBrushColor?: (color: string) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -25,6 +31,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onUpdateParam,
   onToggleActive,
   onExportImage,
+  pickingTarget,
+  setPickingTarget,
+  brushColor,
+  setBrushColor,
 }) => {
   return (
     <div className="sidebar" style={{ overflowY: "auto" }}>
@@ -63,7 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="control-group">
         <label style={{ marginBottom: "0.5rem" }}>Add Effect to Pipeline</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
-          {Object.keys(EFFECT_PARAM_DEFAULTS).map((effectType) => {
+          {Object.keys(EFFECT_PARAMS_DEFAULTS).map((effectType) => {
             return (
               <button
                 key={`add-effect-btn-${effectType}`}
@@ -89,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <h3 style={{ margin: "0", fontSize: "1rem" }}>Active Pipeline</h3>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        {pipeline.length === 0 && (
+        {pipeline.effects.length === 0 && (
           <div
             style={{
               fontSize: "0.85rem",
@@ -101,17 +111,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {pipeline.map((effect, index) => (
+        {pipeline.effects.map((effect, index) => (
           <EffectItem
             key={effect.id}
             effect={effect}
             index={index}
-            totalEffects={pipeline.length}
+            totalEffects={pipeline.effects.length}
             onToggleActive={onToggleActive}
             onMoveUp={(idx) => onMoveEffect(idx, "up")}
             onMoveDown={(idx) => onMoveEffect(idx, "down")}
             onRemove={onRemoveEffect}
             onUpdateParam={onUpdateParam}
+            pickingTarget={pickingTarget}
+            setPickingTarget={setPickingTarget}
+            brushColor={brushColor}
+            setBrushColor={setBrushColor}
           />
         ))}
       </div>

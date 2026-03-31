@@ -50,9 +50,23 @@ export const EFFECT_PARAMS: Record<
       ],
     },
   },
+  comic_color: {
+    show_points: {
+      type: "select",
+      options: [
+        { label: "No", value: "no" },
+        { label: "Yes", value: "yes" },
+      ],
+    },
+    point_size: { type: "range", min: 1, max: 20, step: 1 },
+    points: { type: "point_picker" },
+  },
+  thicken_lines: {
+    diameter: { type: "range", min: 1, max: 20, step: 1 },
+  },
 } as const;
 
-export const EFFECT_PARAM_DEFAULTS: EffectParamsMap = {
+export const EFFECT_PARAMS_DEFAULTS: EffectParamsMap = {
   brightness: { brightness: 0 },
   contrast: { contrast: 1 },
   monochrome: { threshold: 128 },
@@ -64,4 +78,6 @@ export const EFFECT_PARAM_DEFAULTS: EffectParamsMap = {
   color_invert: { empty: undefined },
   dithering: { method: "ordered" },
   dot_dithering: { cellSize: 8, dotRadius: 3, placement: "center" },
+  comic_color: { show_points: "no", point_size: 2, points: [] },
+  thicken_lines: { diameter: 3 },
 } as const;

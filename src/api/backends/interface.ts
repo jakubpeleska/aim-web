@@ -1,4 +1,4 @@
-import type { EffectConfig } from "@types";
+import { EffectPipeline } from "../../common";
 
 export abstract class ImageProcessor {
   protected offscreenCanvas: OffscreenCanvas | null = null;
@@ -17,7 +17,7 @@ export abstract class ImageProcessor {
     this.storedBitmap = image;
   }
 
-  async render(effects: EffectConfig[]): Promise<void> {
+  async render(pipeline: EffectPipeline): Promise<void> {
     if (
       !this.offscreenCanvas ||
       !this.ctx ||
@@ -46,7 +46,7 @@ export abstract class ImageProcessor {
       this.offscreenCanvas.height,
     );
 
-    const processedImageData = await this._renderEffects(effects, imageData);
+    const processedImageData = await this._renderEffects(pipeline, imageData);
 
     this.ctx!.putImageData(processedImageData, 0, 0);
 
@@ -60,7 +60,7 @@ export abstract class ImageProcessor {
   }
 
   protected abstract _renderEffects(
-    effects: EffectConfig[],
+    pipeline: EffectPipeline,
     imageData: ImageData,
   ): Promise<ImageData>;
 

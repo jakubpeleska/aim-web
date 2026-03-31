@@ -1,4 +1,4 @@
-import type { EffectConfig } from "@types";
+import { EffectPipeline } from "../../../common";
 import { ImageProcessor } from "../interface";
 
 export class GpuProcessor extends ImageProcessor {
@@ -14,7 +14,7 @@ export class GpuProcessor extends ImageProcessor {
   }
 
   protected _renderEffects(
-    _effects: EffectConfig[],
+    _pipeline: EffectPipeline,
     _imageData: ImageData,
   ): Promise<ImageData> {
     throw new Error("Method not implemented.");
