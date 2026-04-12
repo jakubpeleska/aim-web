@@ -17,6 +17,7 @@ import {
   applyDotDithering,
   applyComicColorization,
   applyThickenLines,
+  applyColorSegmentation,
 } from "./effects";
 
 export class CpuProcessor extends ImageProcessor {
@@ -80,43 +81,46 @@ export class CpuProcessor extends ImageProcessor {
 
         switch (effect.type) {
           case "brightness":
-            applyBrightness(_currentMat, _nextMat, effect.params as any);
+            applyBrightness(_currentMat, _nextMat, effect.params);
             break;
           case "contrast":
-            applyContrast(_currentMat, _nextMat, effect.params as any);
+            applyContrast(_currentMat, _nextMat, effect.params);
             break;
           case "monochrome":
-            applyMonochrome(_currentMat, _nextMat, effect.params as any);
+            applyMonochrome(_currentMat, _nextMat, effect.params);
             break;
           case "blur_gaussian":
-            applyGaussianBlur(_currentMat, _nextMat, effect.params as any);
+            applyGaussianBlur(_currentMat, _nextMat, effect.params);
             break;
           case "blur_bilateral":
-            applyBilateralBlur(_currentMat, _nextMat, effect.params as any);
+            applyBilateralBlur(_currentMat, _nextMat, effect.params);
             break;
           case "sobel_grad":
-            applySobelGrad(_currentMat, _nextMat, effect.params as any);
+            applySobelGrad(_currentMat, _nextMat, effect.params);
             break;
           case "canny_edges":
-            applyCannyEdges(_currentMat, _nextMat, effect.params as any);
+            applyCannyEdges(_currentMat, _nextMat, effect.params);
             break;
           case "color_quantization":
-            applyColorQuantization(_currentMat, _nextMat, effect.params as any);
+            applyColorQuantization(_currentMat, _nextMat, effect.params);
             break;
           case "color_invert":
             applyColorInvert(_currentMat, _nextMat);
             break;
           case "dithering":
-            applyDithering(_currentMat, _nextMat, effect.params as any);
+            applyDithering(_currentMat, _nextMat, effect.params);
             break;
           case "dot_dithering":
-            applyDotDithering(_currentMat, _nextMat, effect.params as any);
+            applyDotDithering(_currentMat, _nextMat, effect.params);
             break;
           case "comic_color":
-            applyComicColorization(_currentMat, _nextMat, effect.params as any);
+            applyComicColorization(_currentMat, _nextMat, effect.params);
             break;
           case "thicken_lines":
-            applyThickenLines(_currentMat, _nextMat, effect.params as any);
+            applyThickenLines(_currentMat, _nextMat, effect.params);
+            break;
+          case "color_segmentation":
+            applyColorSegmentation(_currentMat, _nextMat, effect.params);
             break;
           default:
             _currentMat.copyTo(_nextMat);

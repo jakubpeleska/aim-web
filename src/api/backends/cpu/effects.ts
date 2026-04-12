@@ -195,10 +195,13 @@ export function applyDithering(
 }
 
 function randomNormal(mean: number, stdDev: number): number {
-  let u = 0, v = 0;
+  let u = 0,
+    v = 0;
   while (u === 0) u = Math.random(); // Converting [0,1) to (0,1)
   while (v === 0) v = Math.random();
-  return mean + stdDev * Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  return (
+    mean + stdDev * Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v)
+  );
 }
 
 export function applyDotDithering(
@@ -226,7 +229,14 @@ export function applyDotDithering(
 
   // Resize gray to grid size
   const smallGray = new cv.Mat();
-  cv.resize(gray, smallGray, new cv.Size(gridWidth, gridHeight), 0, 0, cv.INTER_AREA);
+  cv.resize(
+    gray,
+    smallGray,
+    new cv.Size(gridWidth, gridHeight),
+    0,
+    0,
+    cv.INTER_AREA,
+  );
 
   // Apply Floyd-Steinberg to smallGray
   const floatBuffer = new Float32Array(gridWidth * gridHeight);
@@ -246,7 +256,8 @@ export function applyDotDithering(
 
       if (x + 1 < gridWidth) floatBuffer[idx + 1] += (quantError * 7) / 16;
       if (y + 1 < gridHeight) {
-        if (x - 1 >= 0) floatBuffer[idx + gridWidth - 1] += (quantError * 3) / 16;
+        if (x - 1 >= 0)
+          floatBuffer[idx + gridWidth - 1] += (quantError * 3) / 16;
         floatBuffer[idx + gridWidth] += (quantError * 5) / 16;
         if (x + 1 < gridWidth)
           floatBuffer[idx + gridWidth + 1] += (quantError * 1) / 16;
@@ -285,14 +296,14 @@ export function applyDotDithering(
 
         const centerX = Math.floor(x * cellSize + cellSize / 2 + offsetX);
         const centerY = Math.floor(y * cellSize + cellSize / 2 + offsetY);
-        
+
         cv.circle(
           dst,
           new cv.Point(centerX, centerY),
           dotRadius,
           blackScalar,
           -1,
-          cv.LINE_AA
+          cv.LINE_AA,
         );
       }
     }
@@ -406,24 +417,24 @@ export function applyComicColorization(
 
   // 2. Prepare markers (CV_32SC1) initialized to 0
   const markers = new cv.Mat(src.rows, src.cols, cv.CV_32SC1, new cv.Scalar(0));
-  
+
   // Set border to 1 (background)
   const bgMarkerId = 1;
   cv.rectangle(
-    markers, 
-    new cv.Point(0, 0), 
-    new cv.Point(src.cols - 1, src.rows - 1), 
-    new cv.Scalar(bgMarkerId, 0, 0, 0), 
+    markers,
+    new cv.Point(0, 0),
+    new cv.Point(src.cols - 1, src.rows - 1),
+    new cv.Scalar(bgMarkerId, 0, 0, 0),
     1, // thickness 1 = only border
     cv.LINE_8,
-    0
+    0,
   );
 
   // Set user points
   for (let i = 0; i < params.points.length; i++) {
     const pt = params.points[i];
     const markerId = i + 2; // Unique IDs starting from 2
-    
+
     cv.circle(
       markers,
       new cv.Point(pt.x, pt.y),
@@ -431,7 +442,7 @@ export function applyComicColorization(
       new cv.Scalar(markerId, 0, 0, 0),
       -1, // filled
       cv.LINE_8,
-      0
+      0,
     );
   }
 
@@ -445,9 +456,9 @@ export function applyComicColorization(
   cv.watershed(rgb, markers);
 
   // 5. Compositing
-  const numMarkers = params.points.length + 2; 
+  const numMarkers = params.points.length + 2;
   const colors = new Uint8ClampedArray(numMarkers * 3);
-  
+
   // Background color (white)
   colors[bgMarkerId * 3] = 255;
   colors[bgMarkerId * 3 + 1] = 255;
@@ -503,9 +514,9 @@ export function applyComicColorization(
     for (let i = 0; i < params.points.length; i++) {
       const pt = params.points[i];
       const c = pt.color;
-      
+
       const ptSize = params.point_size || 2;
-      
+
       cv.circle(
         dst,
         new cv.Point(pt.x, pt.y),
@@ -513,7 +524,7 @@ export function applyComicColorization(
         new cv.Scalar(255, 255, 255, 255),
         1,
         cv.LINE_AA,
-        0
+        0,
       );
       cv.circle(
         dst,
@@ -522,7 +533,7 @@ export function applyComicColorization(
         new cv.Scalar(c[0], c[1], c[2], 255),
         -1,
         cv.LINE_AA,
-        0
+        0,
       );
     }
   }
@@ -554,4 +565,62 @@ export function applyThickenLines(
 
   cv.erode(src, dst, kernel);
   kernel.delete();
+}
+
+export function applyColorSegmentation(
+  src: cv.Mat,
+  dst: cv.Mat,
+  params: EffectParamsMap["color_segmentation"],
+) {
+  // Convert to grayscale for monochromacity analysis
+  const gray = new cv.Mat();
+  cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+  // Sort thresholds and keep track of original indices to match with colors
+  const sortedThresholds = params.thresholds
+    .map((t, i) => ({ value: Math.max(0, Math.min(255, t)), index: i }))
+    .sort((a, b) => a.value - b.value);
+
+  const sortedThresholdValues = sortedThresholds.map((t) => t.value);
+  const colorMap = new Map<number, [number, number, number]>();
+  sortedThresholds.forEach((t, i) => {
+    colorMap.set(i, params.colors[t.index]);
+  });
+  // Last color maps to the last threshold's original index + 1
+  const lastColorIndex = sortedThresholds.length;
+  // Find the color for the last segment (after all thresholds)
+  // It should be the color at index equal to the number of thresholds
+  if (params.colors.length > sortedThresholds.length) {
+    colorMap.set(lastColorIndex, params.colors[sortedThresholds.length]);
+  }
+
+  // Create output with same size as input
+  dst.create(src.rows, src.cols, cv.CV_8UC4);
+  const dstData = dst.data;
+  const grayData = gray.data;
+
+  const totalPixels = src.rows * src.cols;
+  const numThresholds = sortedThresholdValues.length;
+
+  for (let i = 0; i < totalPixels; i++) {
+    const grayVal = grayData[i];
+    const dstIdx = i * 4;
+
+    // Determine which segment this pixel belongs to
+    let colorIdx = numThresholds; // Default to last segment
+    for (let j = 0; j < numThresholds; j++) {
+      if (grayVal < sortedThresholdValues[j]) {
+        colorIdx = j;
+        break;
+      }
+    }
+
+    const color = colorMap.get(colorIdx) || [128, 128, 128];
+    dstData[dstIdx] = color[0]; // R
+    dstData[dstIdx + 1] = color[1]; // G
+    dstData[dstIdx + 2] = color[2]; // B
+    dstData[dstIdx + 3] = 255; // A
+  }
+
+  gray.delete();
 }

@@ -64,6 +64,10 @@ export const EFFECT_PARAMS: Record<
   thicken_lines: {
     diameter: { type: "range", min: 1, max: 20, step: 1 },
   },
+  color_segmentation: {
+    thresholds: { type: "threshold_array" },
+    colors: { type: "color_array" },
+  },
 } as const;
 
 export const EFFECT_PARAMS_DEFAULTS: EffectParamsMap = {
@@ -80,4 +84,12 @@ export const EFFECT_PARAMS_DEFAULTS: EffectParamsMap = {
   dot_dithering: { cellSize: 8, dotRadius: 3, placement: "center" },
   comic_color: { show_points: "no", point_size: 2, points: [] },
   thicken_lines: { diameter: 3 },
+  color_segmentation: {
+    thresholds: [85, 170], // 2 thresholds = 3 segments by default
+    colors: [
+      [0, 0, 255], // Blue (darkest)
+      [0, 255, 0], // Green (mid)
+      [255, 255, 255],
+    ],
+  },
 } as const;

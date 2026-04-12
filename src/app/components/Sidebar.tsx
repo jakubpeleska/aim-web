@@ -12,7 +12,7 @@ interface SidebarProps {
   onAddEffect: (type: EffectType) => void;
   onRemoveEffect: (id: string) => void;
   onMoveEffect: (index: number, direction: "up" | "down") => void;
-  onUpdateParam: (id: string, key: string, value: any) => void;
+  onUpdateParam: (id: string, key: string, value: unknown) => void;
   onToggleActive: (id: string) => void;
   onExportImage: () => void;
   pickingTarget?: string | null;
@@ -37,7 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setBrushColor,
 }) => {
   return (
-    <div className="sidebar" style={{ overflowY: "auto" }}>
+    <div className="sidebar">
       {!workerReady && (
         <div
           style={{
@@ -50,13 +50,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      <div className="control-group file-upload-wrapper">
-        <button style={{ width: "100%" }}>
+      <div className="control-group flex flex-col gap-4">
+        <button style={{ width: "100%" }} className="file-upload-wrapper">
           Upload Image
           <input type="file" accept="image/*" onChange={onUploadImage} />
         </button>
-      </div>
-      <div className="control-group">
         <button style={{ width: "100%" }} onClick={onExportImage}>
           Download Image
         </button>
@@ -71,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       />
 
       <div className="control-group">
-        <label style={{ marginBottom: "0.5rem" }}>Add Effect to Pipeline</label>
+        <label className="mt-2">Add Effect to Pipeline</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
           {Object.keys(EFFECT_PARAMS_DEFAULTS).map((effectType) => {
             return (
@@ -98,7 +96,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <h3 style={{ margin: "0", fontSize: "1rem" }}>Active Pipeline</h3>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "1rem",
+          overflowY: "auto",
+        }}
+      >
         {pipeline.effects.length === 0 && (
           <div
             style={{

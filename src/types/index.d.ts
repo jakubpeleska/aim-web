@@ -1,5 +1,12 @@
 // Effect configuration types
-export type EffectParamSettingsType = "empty" | "select" | "range" | "point_picker";
+export type EffectParamSettingsType =
+  | "empty"
+  | "select"
+  | "range"
+  | "point_picker"
+  | "color"
+  | "threshold_array"
+  | "color_array";
 
 export interface EffectParamEmptySettings {
   type: "empty";
@@ -21,11 +28,26 @@ export interface EffectParamPointPickerSettings {
   type: "point_picker";
 }
 
+export interface EffectParamColorSettings {
+  type: "color";
+}
+
+export interface EffectParamThresholdArraySettings {
+  type: "threshold_array";
+}
+
+export interface EffectParamColorArraySettings {
+  type: "color_array";
+}
+
 export type EffectParamSettings =
   | EffectParamEmptySettings
   | EffectParamRangeSettings
   | EffectParamSelectSettings
-  | EffectParamPointPickerSettings;
+  | EffectParamPointPickerSettings
+  | EffectParamColorSettings
+  | EffectParamThresholdArraySettings
+  | EffectParamColorArraySettings;
 
 export interface BrightnessParams {
   brightness: number;
@@ -94,6 +116,11 @@ export interface ThickenLinesParams {
   diameter: number;
 }
 
+export interface ColorSegmentationParams {
+  thresholds: number[]; // Array of threshold values (0-255)
+  colors: [number, number, number][]; // Array of RGB colors (colors.length === thresholds.length + 1)
+}
+
 export type EffectParamsMap = {
   brightness: BrightnessParams;
   contrast: ContrastParams;
@@ -108,6 +135,7 @@ export type EffectParamsMap = {
   dot_dithering: DotDitheringParams;
   comic_color: ComicColorParams;
   thicken_lines: ThickenLinesParams;
+  color_segmentation: ColorSegmentationParams;
 };
 
 export type EffectParamKey = keyof EffectParamsMap[EffectType];
